@@ -1,0 +1,4 @@
+Assignment: Operating Systems Lab
+Status: In Progress
+Due Date: 2027-01-12
+Description: Implement process scheduling simulator and compare turnaround times.

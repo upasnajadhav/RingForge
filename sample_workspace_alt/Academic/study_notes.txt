@@ -1,0 +1,12 @@
+SYNTHETIC ACADEMIC NOTES (ALTERNATE WORKSPACE)
+
+This workspace uses renamed folders (Assignments/, Academic/, Weekly Reports/)
+to demonstrate RingForge's adaptive discovery and deadline validation.
+
+- Computer Networks omits Due Date in the text file; deadlines.csv supplies 2027-01-14.
+- Software Engineering has an empty Due Date field and no CSV entry.
+- Database Management Systems conflicts between the file (2027-01-05) and CSV (2027-01-09).
+- Discrete Mathematics is past due and incomplete (OVERDUE).
+- Linear Algebra is past due but marked Completed (NOT overdue).
+
+All data is synthetic and fictional.

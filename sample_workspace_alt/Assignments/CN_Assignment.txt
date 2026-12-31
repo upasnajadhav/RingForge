@@ -1,0 +1,3 @@
+Assignment: Computer Networks
+Status: Pending
+Description: Design subnetting scheme and verify routing tables.

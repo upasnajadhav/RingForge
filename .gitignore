@@ -1,0 +1,41 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Runtime application data
+data/*
+!data/.gitkeep
+
+# Generated reports and audit history
+reports/*
+!reports/.gitkeep
+
+# Streamlit secrets
+.streamlit/secrets.toml
+
+# Environment variables
+.env
+.env.*
+
+# Generated workflow packages
+*.ring.zip
+
+# Application cache
+.ringforge_cache/
+
+# Logs
+*.log
+
+# IDE and OS files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Generated PDF reports
+*.pdf

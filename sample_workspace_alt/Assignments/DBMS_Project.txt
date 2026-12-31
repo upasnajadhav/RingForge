@@ -1,0 +1,4 @@
+Assignment: Database Management Systems
+Status: In Progress
+Due Date: 2027-01-05
+Description: Normalize relational schema and write SQL join queries.

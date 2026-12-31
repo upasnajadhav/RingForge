@@ -1,0 +1,4 @@
+Assignment: Software Engineering
+Status: Pending
+Due Date:
+Description: Draft system architecture diagram and test plan.
