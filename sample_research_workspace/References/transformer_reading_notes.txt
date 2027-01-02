@@ -1,0 +1,7 @@
+Title: Attention Mechanisms in Compact Transformers
+Author: Synthetic Study Group
+Date: 2026-10-12
+Subject: Machine Learning & AI
+Keywords: transformer, neural network, nlp
+
+Key takeaway: Fictional reading summary for RingForge demo.

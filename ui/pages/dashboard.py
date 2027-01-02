@@ -17,7 +17,103 @@ from ui.context import (
     get_store,
     get_workspace_path,
     inspect_active_workspace,
+    inspect_research_workspace,
+    is_research_workflow,
 )
+
+
+def _render_research_dashboard(store, ws, wf, history, last_run) -> None:
+    inv, err = inspect_research_workspace()
+    if err:
+        st.error(f"Could not scan research folder '{ws}': {err}")
+        nav_button("File Discovery", "Open File Discovery to Connect a Workspace", "rdash_fix_ws", "primary")
+        return
+
+    counts = inv["counts"]
+    c1, c2, c3, c4, c5 = st.columns(5)
+    with c1:
+        kpi_card("Research Files", counts["total"], f"{counts['categories']} category/ies", "#4F46E5")
+    with c2:
+        kpi_card("PDF Papers", counts["pdf_count"], "Embedded metadata checked", "#2563EB")
+    with c3:
+        kpi_card("Supporting Docs", counts["supporting_count"], ".txt, .md, .bib, data", "#059669")
+    with c4:
+        kpi_card("Duplicate Flags", counts["duplicates"], f"{counts['duplicate_groups']} group(s)", "#DC2626")
+    with c5:
+        kpi_card("Missing Metadata", counts["missing_metadata"], "Labeled 'Not available'", "#D97706")
+
+    st.write("")
+    st.markdown("#### Quick Actions")
+    qa1, qa2, qa3, qa4, qa5 = st.columns(5)
+    with qa1:
+        if st.button("🛠️ Create Workflow", key="rdash_qa_create", width="stretch"):
+            st.session_state["builder_edit_id"] = None
+            st.session_state["nav_target"] = "Workflow Builder"
+            st.rerun()
+    with qa2:
+        nav_button("File Discovery", "🔍 Discover Files", "rdash_qa_disc")
+    with qa3:
+        nav_button("Permissions", "🛡️ Permissions", "rdash_qa_perm")
+    with qa4:
+        nav_button("Execution", "🚀 Execute Workflow", "rdash_qa_exec", "primary")
+    with qa5:
+        nav_button("Import & Export", "📦 Import & Export", "rdash_qa_pkg")
+
+    st.write("")
+    left, right = st.columns([1.32, 1])
+    with left:
+        st.markdown("#### Research Files by Subject / Category")
+        cat_rows = [{"Category": k, "Count": v} for k, v in sorted(inv["category_counts"].items())]
+        if cat_rows:
+            cat_df = pd.DataFrame(cat_rows)
+            chart = (
+                alt.Chart(cat_df)
+                .mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6, size=38)
+                .encode(
+                    x=alt.X("Category:N", title=None, axis=alt.Axis(labelAngle=-18)),
+                    y=alt.Y("Count:Q", title="Files", axis=alt.Axis(tickMinStep=1)),
+                    color=alt.value("#4F46E5"),
+                    tooltip=["Category", "Count"],
+                )
+                .properties(height=255, background="#FFFFFF")
+                .configure_view(strokeWidth=0, fill="#FFFFFF")
+                .configure_axis(gridColor="#E2E8F0", labelColor="#334155", titleColor="#334155")
+            )
+            st.altair_chart(chart, width="stretch")
+        else:
+            st.info("No research files found in the active workspace.")
+    with right:
+        st.markdown("#### Active Ring")
+        last_status = last_run.get("status", "NO RUNS YET") if last_run else "NO RUNS YET"
+        last_time = last_run.get("timestamp", "Never executed") if last_run else "Never executed"
+        info_card(
+            str(wf.get("name", "Research Paper Organizer")),
+            f"<b>Version:</b> v{html.escape(str(wf.get('version', '1.0.0')))} &nbsp;·&nbsp; "
+            f"<b>Type:</b> Research Paper Organizer<br/>"
+            f"<b>Workspace:</b> <code>{html.escape(str(ws))}</code><br/>"
+            f"<b>Output Format:</b> {html.escape(str(wf.get('export_format', 'both')).upper())}<br/>"
+            f"<b>Last Execution Status:</b> {status_pill(last_status)}<br/>"
+            f"<b>Last Execution Time:</b> {html.escape(str(last_time))}<br/>"
+            f"<b>Originals Protection:</b> Read-only (delete disabled)",
+            badge_text="ACTIVE",
+        )
+        st.markdown("#### Recent Audit Activity")
+        recent = load_audit_entries()[:5]
+        if recent:
+            for rec in recent:
+                st.markdown(
+                    f"""
+                    <div class="rf-step-row" style="padding:0.52rem 0.78rem;">
+                        <div style="min-width:0;">
+                            <div class="rf-step-title" style="font-size:0.82rem;">{html.escape(str(rec.get('action', '')))}</div>
+                            <div class="rf-step-detail" style="font-size:0.74rem;">{html.escape(str(rec.get('timestamp', '')))} · {html.escape(str(rec.get('explanation', ''))[:78])}</div>
+                        </div>
+                        <div style="margin-left:8px;flex-shrink:0;">{status_pill(rec.get('status', 'INFO'))}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+            nav_button("Audit", "Open Full Audit Log →", "rdash_open_audit")
 
 
 def render() -> None:
@@ -40,6 +136,10 @@ def render() -> None:
         ),
         show_lifecycle=True,
     )
+
+    if is_research_workflow(wf):
+        _render_research_dashboard(store, ws, wf, history, last_run)
+        return
 
     if err:
         st.error(f"Could not inspect workspace '{ws}': {err}")

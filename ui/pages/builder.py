@@ -8,7 +8,14 @@ import re
 import streamlit as st
 
 from core.audit import log_action
-from core.models import DEFAULT_DEPENDENCIES, RING_FORMAT_VERSION, SUPPORTED_PURPOSES, now_iso
+from core.models import (
+    DEFAULT_DEPENDENCIES,
+    EXPORT_FORMATS,
+    RING_FORMAT_VERSION,
+    SUPPORTED_PURPOSES,
+    WORKFLOW_TYPES,
+    now_iso,
+)
 from ui.components import page_header
 from ui.context import get_store
 
@@ -73,11 +80,28 @@ def render() -> None:
         col1, col2 = st.columns([1.5, 0.8])
         with col1:
             name = st.text_input("Workflow Name *", value=base.get("name", ""), placeholder="e.g., Semester Lab Tracker Ring")
+            type_keys = list(WORKFLOW_TYPES.keys())
+            cur_type = base.get("workflow_type", "academic_report")
+            type_idx = type_keys.index(cur_type) if cur_type in type_keys else 0
+            workflow_type = st.selectbox(
+                "Workflow Engine Type",
+                type_keys,
+                index=type_idx,
+                format_func=lambda k: WORKFLOW_TYPES[k],
+            )
             purpose_idx = SUPPORTED_PURPOSES.index(base.get("purpose")) if base.get("purpose") in SUPPORTED_PURPOSES else 0
             purpose = st.selectbox("Purpose", SUPPORTED_PURPOSES, index=purpose_idx)
         with col2:
             version = st.text_input("Version *", value=base.get("version", "1.0.0"), placeholder="1.0.0")
             author = st.text_input("Author", value=base.get("author", "Student Developer"))
+            cur_fmt = base.get("export_format", "pdf")
+            fmt_idx = EXPORT_FORMATS.index(cur_fmt) if cur_fmt in EXPORT_FORMATS else 0
+            export_format = st.selectbox(
+                "Report Output Format",
+                EXPORT_FORMATS,
+                index=fmt_idx,
+                format_func=lambda f: f.upper() if f != "both" else "Both (PDF + CSV)",
+            )
 
         description = st.text_area(
             "Description",
@@ -101,6 +125,10 @@ def render() -> None:
         auto_discover = st.checkbox(
             "Enable adaptive auto-discovery when folder names differ (recommended)",
             value=bool(base.get("auto_discover_inputs", True)),
+        )
+        include_supporting = st.checkbox(
+            "Include supporting documents (.txt, .md, .bib, .csv, .json) for Research Organizer workflows",
+            value=bool(base.get("include_supporting_docs", True)),
         )
 
         st.markdown("#### Permitted Operations")
@@ -132,6 +160,9 @@ def render() -> None:
         "version": version.strip() or "1.0.0",
         "description": description.strip(),
         "purpose": purpose,
+        "workflow_type": workflow_type,
+        "export_format": export_format,
+        "include_supporting_docs": include_supporting,
         "author": author.strip() or "RingForge User",
         "source": base.get("source", "custom") if mode == "Edit Existing Workflow" else "custom",
         "installed": True,

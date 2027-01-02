@@ -13,6 +13,7 @@ from core.models import resolve_report_paths
 from core.permissions import build_adaptive_policy
 from core.planner import extract_assignments
 from core.report_generator import classify_assignment
+from core.research_organizer import scan_research_folder
 from core.state_store import StateStore
 
 
@@ -26,7 +27,7 @@ def available_workspaces() -> List[str]:
     """Return built-in synthetic workspaces plus the persisted active workspace."""
     store = get_store()
     candidates = []
-    for name in ("sample_workspace", "sample_workspace_alt"):
+    for name in ("sample_workspace", "sample_workspace_alt", "sample_research_workspace"):
         if Path(name).exists():
             candidates.append(name)
     active = store.get_active_workspace()
@@ -61,6 +62,30 @@ def inspect_active_workspace() -> Tuple[Optional[Dict[str, Any]], List[Dict[str,
         return discovery, assignments, None
     except Exception as exc:
         return None, [], str(exc)
+
+
+def is_research_workflow(wf: Optional[Dict[str, Any]] = None) -> bool:
+    workflow = wf if wf is not None else get_store().get_active_workflow()
+    return workflow.get("workflow_type") == "research_organizer"
+
+
+def inspect_research_workspace() -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """Run live read-only scan of the active workspace for Research Paper Organizer."""
+    store = get_store()
+    ws = get_workspace_path()
+    if not ws.exists():
+        return None, f"Workspace folder not found: {ws}"
+    wf = store.get_active_workflow()
+    out_folder = store.get_preferred_output_folder(ws) or wf.get("output_folder", "Reports")
+    try:
+        inv = scan_research_folder(
+            ws,
+            include_supporting=bool(wf.get("include_supporting_docs", True)),
+            output_folder=out_folder,
+        )
+        return inv, None
+    except Exception as exc:
+        return None, str(exc)
 
 
 def compute_summary_counts(assignments: List[Dict[str, Any]]) -> Dict[str, int]:

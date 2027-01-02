@@ -20,12 +20,91 @@ from ui.context import (
     get_store,
     get_workspace_path,
     inspect_active_workspace,
+    inspect_research_workspace,
+    is_research_workflow,
 )
+
+
+def _render_research_reports(store, ws, wf) -> None:
+    inv, err = inspect_research_workspace()
+    out_folder = store.get_preferred_output_folder(ws) or wf.get("output_folder", "Reports")
+    stem = Path(wf.get("report_filename") or "research_inventory.pdf").stem
+    pdf_path = ws / out_folder / f"{stem}.pdf"
+    csv_path = ws / out_folder / f"{stem}.csv"
+    backup_folder = ws / out_folder / "Backups"
+
+    page_header(
+        "Research Inventory Reports & Backups",
+        "Download generated PDF/CSV research inventories, review duplicates, and safely restore prior backups.",
+    )
+    if err:
+        st.error(err)
+        return
+
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("#### PDF Inventory Report")
+        if pdf_path.exists():
+            info_card(pdf_path.name, f"<b>Size:</b> {pdf_path.stat().st_size / 1024:.1f} KB · <code>{html.escape(out_folder + '/' + pdf_path.name)}</code>", badge_text="AVAILABLE")
+            st.download_button("⬇️ Download PDF Inventory", data=pdf_path.read_bytes(), file_name=pdf_path.name, mime="application/pdf", type="primary", width="stretch")
+        else:
+            info_card("No PDF inventory yet", f"Run the Research Paper Organizer to create <code>{html.escape(out_folder + '/' + pdf_path.name)}</code>.", badge_text="PENDING")
+    with c2:
+        st.markdown("#### CSV Inventory Report")
+        if csv_path.exists():
+            info_card(csv_path.name, f"<b>Size:</b> {csv_path.stat().st_size / 1024:.1f} KB · <code>{html.escape(out_folder + '/' + csv_path.name)}</code>", badge_text="AVAILABLE")
+            st.download_button("⬇️ Download CSV Inventory", data=csv_path.read_bytes(), file_name=csv_path.name, mime="text/csv", width="stretch")
+        else:
+            info_card("No CSV inventory yet", f"Run the Research Paper Organizer to create <code>{html.escape(out_folder + '/' + csv_path.name)}</code>.", badge_text="PENDING")
+
+    st.divider()
+    st.markdown("#### Backup History & Safe Restore (PDF & CSV)")
+    backups = list_backups(backup_folder, extensions=(".pdf", ".csv"))
+    if not backups:
+        st.info("No timestamped inventory backups exist yet.")
+        return
+
+    st.dataframe(
+        pd.DataFrame([{"Backup File": b["name"], "Created At": b["created_at"], "Size (KB)": b["size_kb"]} for b in backups]),
+        width="stretch",
+        hide_index=True,
+    )
+    selected_name = st.selectbox("Select a backup to download or restore", [b["name"] for b in backups])
+    selected = next(b for b in backups if b["name"] == selected_name)
+    selected_path = Path(selected["path"])
+    restore_target = csv_path if selected_path.suffix.lower() == ".csv" else pdf_path
+    confirm_restore = st.checkbox(
+        f"I confirm restoring '{selected_name}' over '{restore_target.name}' (current file backed up first).",
+        key="res_confirm_restore",
+    )
+    b1, b2 = st.columns(2)
+    with b1:
+        mime = "text/csv" if selected_path.suffix.lower() == ".csv" else "application/pdf"
+        st.download_button("⬇️ Download Selected Backup", data=selected_path.read_bytes(), file_name=selected_name, mime=mime, width="stretch")
+    with b2:
+        if st.button("↩️ Restore Selected Backup", type="primary", width="stretch", key="res_restore_btn"):
+            policy = {"read_folders": ["*"], "write_folders": [out_folder], "allow_restore": bool(wf.get("permissions", {}).get("restore", True))}
+            allowed, msg = check_permission("restore", f"{out_folder}/{restore_target.name}", ws, approved=confirm_restore, policy=policy)
+            if not allowed:
+                st.error(f"🛑 {msg}")
+                log_action("Restore", str(restore_target), "BLOCKED", msg, permission_decision="DENIED", workflow_name=wf.get("name"))
+            else:
+                if restore_target.exists():
+                    create_backup(restore_target, backup_folder=backup_folder)
+                restore_backup(selected_path, restore_target)
+                log_action("Restore", str(restore_target), "SUCCESS", f"Restored from {selected_name}.", permission_decision="APPROVED", workflow_name=wf.get("name"))
+                st.success(f"Restored `{restore_target.name}` from `{selected_name}`!")
+                st.rerun()
 
 
 def render() -> None:
     store = get_store()
     ws = get_workspace_path()
+    active_wf = store.get_active_workflow()
+    if is_research_workflow(active_wf):
+        _render_research_reports(store, ws, active_wf)
+        return
+
     discovery, assignments, err = inspect_active_workspace()
     ctx = get_active_paths_and_policy(discovery)
     wf = ctx["workflow"]

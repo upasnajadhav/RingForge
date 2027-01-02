@@ -78,6 +78,7 @@ def render() -> None:
             info_card(
                 exported["filename"],
                 f"<b>Workflow:</b> {html.escape(manifest['name'])} (v{html.escape(manifest['version'])})<br/>"
+                f"<b>Workflow Type:</b> {html.escape(str(manifest.get('workflow_type', 'academic_report')))}<br/>"
                 f"<b>Personal files bundled:</b> <b>No (0 files)</b><br/>"
                 f"<b>Archive contents:</b> {html.escape(', '.join(manifest['files']))}<br/>"
                 f"<b>Requested permissions:</b> {html.escape(perm_summary)}",
@@ -187,6 +188,7 @@ def render() -> None:
                     f"{manifest['name']} (v{manifest['version']})",
                     f"{html.escape(manifest.get('description', ''))}<br/><br/>"
                     f"<b>Ring ID:</b> <code>{html.escape(str(manifest['ring_id']))}</code> &nbsp;·&nbsp; "
+                    f"<b>Type:</b> {html.escape(str(manifest.get('workflow_type', 'academic_report')))} &nbsp;·&nbsp; "
                     f"<b>Author:</b> {html.escape(str(manifest.get('author', 'Unknown')))} &nbsp;·&nbsp; "
                     f"<b>Format:</b> v{html.escape(str(manifest.get('format_version')))}<br/>"
                     f"<b>Dependencies:</b> {html.escape(', '.join(manifest.get('dependencies', [])))}<br/>"

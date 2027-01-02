@@ -8,7 +8,14 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from core.models import FLAGSHIP_WORKFLOW_ID, default_flagship_workflow, now_iso
+from core.models import (
+    BUILTIN_WORKFLOW_IDS,
+    FLAGSHIP_WORKFLOW_ID,
+    RESEARCH_WORKFLOW_ID,
+    default_flagship_workflow,
+    default_research_organizer_workflow,
+    now_iso,
+)
 
 DEFAULT_STATE_FILE = Path("data") / "state.json"
 
@@ -22,11 +29,15 @@ def _normalize_ws_key(workspace_path: str | Path) -> str:
 
 def _empty_state() -> Dict[str, Any]:
     flagship = default_flagship_workflow()
+    research = default_research_organizer_workflow()
     return {
         "schema_version": 1,
         "active_workspace": "sample_workspace",
         "active_workflow_id": FLAGSHIP_WORKFLOW_ID,
-        "workflows": {FLAGSHIP_WORKFLOW_ID: flagship},
+        "workflows": {
+            FLAGSHIP_WORKFLOW_ID: flagship,
+            RESEARCH_WORKFLOW_ID: research,
+        },
         "confirmed_deadlines": {},
         "execution_history": [],
         "settings": {
@@ -56,6 +67,8 @@ class StateStore:
             base.update(raw)
             if FLAGSHIP_WORKFLOW_ID not in base.get("workflows", {}):
                 base.setdefault("workflows", {})[FLAGSHIP_WORKFLOW_ID] = default_flagship_workflow()
+            if RESEARCH_WORKFLOW_ID not in base.get("workflows", {}):
+                base.setdefault("workflows", {})[RESEARCH_WORKFLOW_ID] = default_research_organizer_workflow()
             return base
         except (OSError, json.JSONDecodeError):
             return _empty_state()
@@ -142,7 +155,7 @@ class StateStore:
         self.save()
 
     def delete_workflow(self, ring_id: str) -> bool:
-        if ring_id == FLAGSHIP_WORKFLOW_ID:
+        if ring_id in BUILTIN_WORKFLOW_IDS:
             return False
         workflows = self.state.get("workflows", {})
         if ring_id in workflows:

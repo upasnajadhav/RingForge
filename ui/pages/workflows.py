@@ -7,7 +7,7 @@ import html
 import streamlit as st
 
 from core.audit import log_action
-from core.models import FLAGSHIP_WORKFLOW_ID
+from core.models import BUILTIN_WORKFLOW_IDS, WORKFLOW_TYPES
 from core.platform_adapter import get_integration_readiness
 from ui.components import info_card, page_header, status_pill
 from ui.context import get_store
@@ -28,7 +28,10 @@ def render() -> None:
         ring_id = wf["ring_id"]
         is_active = ring_id == active_id
         perms = wf.get("permissions", {})
+        wf_type_key = wf.get("workflow_type", "academic_report")
+        wf_type_label = WORKFLOW_TYPES.get(wf_type_key, wf_type_key)
         perm_badges = " ".join([
+            status_pill(wf_type_label),
             status_pill("READ") if perms.get("read") else status_pill("BLOCKED"),
             status_pill("WRITE") if perms.get("write") else "",
             status_pill("APPROVAL REQUIRED" if perms.get("overwrite") else "NO OVERWRITE"),
@@ -75,7 +78,7 @@ def render() -> None:
                     st.session_state["nav_target"] = "Import & Export"
                     st.rerun()
             with b5:
-                if ring_id == FLAGSHIP_WORKFLOW_ID:
+                if ring_id in BUILTIN_WORKFLOW_IDS:
                     st.button("Core", key=f"wf_core_{ring_id}", disabled=True, width="stretch")
                 elif st.button("Remove", key=f"wf_del_{ring_id}", width="stretch"):
                     store.delete_workflow(ring_id)

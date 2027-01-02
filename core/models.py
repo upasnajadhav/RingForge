@@ -13,10 +13,18 @@ COMPETITION_LABEL = "INCURSION 2027 · Track: Rogue Protocol RP-3"
 
 SUPPORTED_PURPOSES = [
     "Weekly Academic Progress Report",
+    "Research Paper Inventory & Organizer",
     "Assignment Deadline Audit",
     "Coursework Status Digest",
     "Custom File Summary Workflow",
 ]
+
+WORKFLOW_TYPES = {
+    "academic_report": "Weekly Academic Progress Report",
+    "research_organizer": "Research Paper Organizer",
+}
+
+EXPORT_FORMATS = ["pdf", "csv", "both"]
 
 DEFAULT_DEPENDENCIES = [
     "streamlit>=1.69.0",
@@ -26,6 +34,8 @@ DEFAULT_DEPENDENCIES = [
 ]
 
 FLAGSHIP_WORKFLOW_ID = "weekly-academic-progress-ring"
+RESEARCH_WORKFLOW_ID = "research-paper-organizer-ring"
+BUILTIN_WORKFLOW_IDS = {FLAGSHIP_WORKFLOW_ID, RESEARCH_WORKFLOW_ID}
 
 DEFAULT_PERMISSIONS = {
     "read": True,
@@ -85,6 +95,54 @@ def default_flagship_workflow() -> Dict[str, Any]:
             "6. Inspect the persistent audit log or restore any prior backup."
         ),
         "format_version": RING_FORMAT_VERSION,
+        "workflow_type": "academic_report",
+        "export_format": "pdf",
+        "last_run": None,
+        "run_count": 0,
+    }
+
+
+def default_research_organizer_workflow() -> Dict[str, Any]:
+    """Return the built-in Research Paper Organizer Ring."""
+    return {
+        "ring_id": RESEARCH_WORKFLOW_ID,
+        "name": "Research Paper Organizer",
+        "version": "1.0.0",
+        "description": (
+            "Scans a selected research folder for PDF papers and supporting documents "
+            "(.txt, .md, .bib, .csv, .json), extracts genuinely available metadata without "
+            "fabricating missing fields, classifies subjects conservatively, detects exact "
+            "and title-based duplicates safely, and generates a CSV and/or PDF inventory "
+            "report without deleting, moving, or overwriting original research files."
+        ),
+        "purpose": "Research Paper Inventory & Organizer",
+        "author": "RingForge Team",
+        "source": "built-in",
+        "installed": True,
+        "installed_at": now_iso(),
+        "status": "Active",
+        "workflow_type": "research_organizer",
+        "export_format": "both",
+        "include_supporting_docs": True,
+        "input_folders": ["Papers", "References", "Research", "Literature"],
+        "auto_discover_inputs": True,
+        "output_folder": "Reports",
+        "report_filename": "research_inventory.pdf",
+        "permissions": dict(DEFAULT_PERMISSIONS),
+        "adaptive_folder_hints": {
+            "papers": ["papers", "research", "literature", "articles", "pdfs", "references", "reading"],
+            "reports": ["reports", "inventory reports", "output", "exports"],
+        },
+        "dependencies": list(DEFAULT_DEPENDENCIES),
+        "instructions": (
+            "1. Connect a research folder containing PDFs and/or supporting documents.\n"
+            "2. Preview scanned files, extracted metadata, missing-field warnings, and duplicate groups.\n"
+            "3. Review permissions (originals are read-only; delete is disabled).\n"
+            "4. Choose CSV, PDF, or both inventory formats and execute.\n"
+            "5. Approve overwrite if an inventory report already exists (automatic backup is saved first).\n"
+            "6. Inspect the persistent audit log or restore any prior inventory backup."
+        ),
+        "format_version": RING_FORMAT_VERSION,
         "last_run": None,
         "run_count": 0,
     }
@@ -99,7 +157,7 @@ def resolve_report_paths(
     workspace = Path(workspace_path)
     safe_output = output_folder.strip().strip("/\\") or "Reports"
     safe_name = Path(report_filename.strip() or "weekly_report.pdf").name
-    if not safe_name.lower().endswith(".pdf"):
+    if not safe_name.lower().endswith((".pdf", ".csv")):
         safe_name = f"{safe_name}.pdf"
     report_dir = workspace / safe_output
     return {

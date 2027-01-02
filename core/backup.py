@@ -45,20 +45,25 @@ def restore_backup(backup_path: str | Path, original_path: str | Path) -> bool:
     return True
 
 
-def list_backups(backup_folder: str | Path) -> List[Dict[str, Any]]:
-    """List available PDF backups sorted newest first with size and timestamp metadata."""
+def list_backups(
+    backup_folder: str | Path,
+    extensions: tuple[str, ...] = (".pdf", ".csv"),
+) -> List[Dict[str, Any]]:
+    """List available PDF/CSV backups sorted newest first with size and timestamp metadata."""
     folder = Path(backup_folder)
     if not folder.exists():
         return []
 
+    allowed = {e.lower() for e in extensions}
     items: List[Dict[str, Any]] = []
-    for file_path in folder.glob("*.pdf"):
-        if not file_path.is_file():
+    for file_path in folder.iterdir():
+        if not file_path.is_file() or file_path.suffix.lower() not in allowed:
             continue
         stat = file_path.stat()
         items.append({
             "name": file_path.name,
             "path": str(file_path),
+            "extension": file_path.suffix.lower(),
             "size_bytes": stat.st_size,
             "size_kb": round(stat.st_size / 1024, 1),
             "mtime": stat.st_mtime,

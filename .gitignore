@@ -39,3 +39,5 @@ Thumbs.db
 
 # Generated PDF reports
 *.pdf
+/sample_workspace/Reports/
+/sample_research_workspace/Reports/
