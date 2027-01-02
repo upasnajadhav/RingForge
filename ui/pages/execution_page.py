@@ -84,6 +84,7 @@ def render() -> None:
         )
         st.session_state["overwrite_approved_global"] = overwrite_approved
     else:
+        st.session_state["overwrite_approved_global"] = False
         st.info(f"No report exists yet at `{paths['report_rel_path']}`. Ready to generate a fresh PDF.")
 
     run_col, deny_col = st.columns([2, 1])

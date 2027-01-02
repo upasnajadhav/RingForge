@@ -440,5 +440,117 @@ class TestAuditAndEndToEnd(unittest.TestCase):
         self.assertFalse(readiness["native"]["implemented"])
 
 
+class TestFinalAuditRegressions(unittest.TestCase):
+    def test_nested_folders_and_backup_csv_exclusion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            nested = ws / "Semester4" / "Coursework"
+            notes = ws / "Notes"
+            nested.mkdir(parents=True)
+            notes.mkdir(parents=True)
+            (nested / "Algorithms.txt").write_text(
+                "Assignment: Algorithms\nStatus: In Progress\n",
+                encoding="utf-8",
+            )
+            # Backup CSV inside Notes/ MUST NOT be used as an active tracker
+            (notes / "deadlines_backup.csv").write_text(
+                "Subject,Deadline,Status\nAlgorithms,2027-01-22,In Progress\n",
+                encoding="utf-8",
+            )
+            # .bak tracker inside Notes/ MUST NOT be used as an active tracker
+            (notes / "deadlines_old.bak").write_text(
+                "Subject,Deadline,Status\nAlgorithms,2027-01-25,In Progress\n",
+                encoding="utf-8",
+            )
+
+            disc = discover_workspace(ws)
+            self.assertEqual(len(disc["assignments"]), 1)
+            self.assertEqual(len(disc["trackers"]), 0)
+            self.assertEqual(len(disc["backup_trackers"]), 2)
+
+            items = extract_assignments(ws)
+            self.assertEqual(items[0]["due_date"], "Unconfirmed")
+            self.assertEqual(items[0]["deadline_issue"], "missing")
+
+    def test_absolute_external_path_blocked(self):
+        with tempfile.TemporaryDirectory() as tmp1, tempfile.TemporaryDirectory() as tmp2:
+            ws = Path(tmp1)
+            outside = Path(tmp2) / "secret.txt"
+            outside.write_text("top secret", encoding="utf-8")
+            allowed, msg = check_permission("read", str(outside), ws)
+            self.assertFalse(allowed)
+            self.assertIn("traversal", msg.lower())
+
+    def test_install_respects_denied_permissions_and_persists(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wf = default_flagship_workflow()
+            wf["ring_id"] = "shared-lab-ring"
+            wf["name"] = "Shared Lab Ring"
+            wf["permissions"]["delete"] = True  # Untrusted package requests delete
+            zip_bytes, _, _ = export_workflow_package(wf)
+
+            store1 = StateStore(root / "state.json")
+            res = install_workflow_package(
+                zip_bytes,
+                state_store=store1,
+                approved_permissions={
+                    "read": True,
+                    "write": True,
+                    "overwrite": False,  # User denies overwrite
+                    "restore": True,
+                    "delete": False,     # User denies delete
+                },
+                custom_output_folder="LabReports",
+            )
+            self.assertTrue(res["success"])
+
+            # Simulate restart
+            store2 = StateStore(root / "state.json")
+            installed = store2.get_workflow("shared-lab-ring")
+            self.assertIsNotNone(installed)
+            self.assertFalse(installed["permissions"]["overwrite"])
+            self.assertFalse(installed["permissions"]["delete"])
+            self.assertEqual(installed["output_folder"], "LabReports")
+
+    def test_preflight_blocks_unresolved_deadline_and_handles_missing_ws(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ws = root / "conflict_ws"
+            (ws / "Assignments").mkdir(parents=True)
+            (ws / "Academic").mkdir(parents=True)
+            (ws / "Assignments" / "DBMS.txt").write_text(
+                "Assignment: DBMS\nDue Date: 2027-01-05\nStatus: In Progress\n",
+                encoding="utf-8",
+            )
+            (ws / "Academic" / "deadlines.csv").write_text(
+                "Subject,Deadline,Status\nDBMS,2027-01-11,In Progress\n",
+                encoding="utf-8",
+            )
+            store = StateStore(root / "state.json")
+            audit_jsonl = root / "audit.jsonl"
+            audit_txt = root / "audit.txt"
+            wf = default_flagship_workflow()
+
+            r_conflict = run_workflow(
+                ws, wf, state_store=store,
+                audit_file=audit_jsonl, legacy_audit_file=audit_txt,
+                today_override=date(2027, 1, 2),
+            )
+            self.assertFalse(r_conflict["success"])
+            self.assertEqual(r_conflict["status"], "NEEDS_REVIEW")
+
+            # Missing workspace must fail gracefully and record audit log
+            r_missing = run_workflow(
+                root / "does_not_exist", wf, state_store=store,
+                audit_file=audit_jsonl, legacy_audit_file=audit_txt,
+                today_override=date(2027, 1, 2),
+            )
+            self.assertFalse(r_missing["success"])
+            self.assertEqual(r_missing["status"], "FAILED")
+            entries = load_audit_entries(audit_file=audit_jsonl, legacy_file=audit_txt, include_legacy=False)
+            self.assertTrue(any(e["status"] == "FAILED" for e in entries))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

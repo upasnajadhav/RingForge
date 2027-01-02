@@ -111,7 +111,7 @@ def render() -> None:
             if item.get("status_warning"):
                 st.info(item["status_warning"])
 
-            if issue:
+            if issue or item.get("status_issue") == "conflict":
                 if issue == "conflict":
                     options = [
                         "Use assignment file date",
@@ -130,15 +130,20 @@ def render() -> None:
                         f"Use {cand['date']} ({cand['source']})"
                         for cand in item.get("csv_candidates", [])
                     ] + ["Enter a different date", "Leave unconfirmed"]
-                else:
+                elif issue:
                     options = ["Enter a different date", "Leave unconfirmed"]
+                else:
+                    options = []
 
                 with st.form(f"dl_form_{idx}_{key}"):
-                    choice = st.selectbox("Choose how RingForge should handle this deadline", options)
-                    manual_date = st.text_input(
-                        "Custom deadline (YYYY-MM-DD or DD/MM/YYYY)",
-                        placeholder="2027-01-15",
-                    )
+                    choice = ""
+                    manual_date = ""
+                    if options:
+                        choice = st.selectbox("Choose how RingForge should handle this deadline", options)
+                        manual_date = st.text_input(
+                            "Custom deadline (YYYY-MM-DD or DD/MM/YYYY)",
+                            placeholder="2027-01-15",
+                        )
 
                     new_status = None
                     if item.get("status_issue") == "conflict":
@@ -159,7 +164,7 @@ def render() -> None:
 
                     submit_col, reset_col = st.columns([2, 1])
                     submitted = submit_col.form_submit_button("💾 Confirm & Save Persistently", type="primary", width="stretch")
-                    reset_btn = reset_col.form_submit_button("Reset Decision", width="stretch") if is_confirmed else False
+                    reset_btn = reset_col.form_submit_button("Reset Decision", width="stretch") if is_confirmed and issue else False
 
                 if reset_btn:
                     store.clear_confirmed_deadline(ws, key, item["relative_path"])
@@ -168,14 +173,17 @@ def render() -> None:
 
                 if submitted:
                     unresolved = False
-                    if choice == "Use assignment file date":
+                    if not options:
+                        resolved_date = item["due_date"]
+                        source = item["deadline_source"]
+                    elif choice == "Use assignment file date":
                         resolved_date = item["text_deadline"]
                         source = "User confirmed assignment file"
                     elif choice in ("Use tracker CSV date", "Use suggested tracker CSV date"):
                         resolved_date = item["csv_deadline"]
                         source = f"User confirmed {item['csv_source_file']}"
                     elif choice.startswith("Use ") and "(" in choice:
-                        picked = choice.split(" ", 2)[1]
+                        picked = choice[4:].rsplit(" (", 1)[0].strip()
                         valid, norm_val, err_msg = validate_date_input(picked)
                         if not valid:
                             st.error(err_msg)

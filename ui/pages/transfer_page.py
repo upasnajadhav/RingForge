@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 
 import streamlit as st
@@ -13,7 +14,7 @@ from core.packaging import (
     validate_workflow_package,
 )
 from core.platform_adapter import get_integration_readiness
-from ui.components import info_card, page_header, status_pill
+from ui.components import info_card, page_header, stage_bar, status_pill
 from ui.context import get_store, get_workspace_path
 
 
@@ -24,7 +25,7 @@ def render() -> None:
 
     page_header(
         "Import & Export Rings",
-        "PACKAGE and SHARE workflows as portable, checksummed .ring.zip archives — then INSTALL them into any workspace.",
+        "PACKAGE and SHARE workflows as portable, checksummed .ring.zip archives — then validate, approve permissions, adapt, and INSTALL them into any workspace.",
         badge="PORTABLE ZIP v1.0",
     )
 
@@ -36,6 +37,13 @@ def render() -> None:
 
     # ---------------- EXPORT ----------------
     with tab_export:
+        exported = st.session_state.get("exported_pkg")
+        stage_bar(
+            ["1. Select Ring", "2. Build .ring.zip", "3. Inspect Manifest", "4. Share / Download"],
+            completed_count=3 if exported else 1,
+            active_index=3 if exported else 1,
+        )
+
         wf_map = {wf["ring_id"]: f"{wf['name']} (v{wf['version']})" for wf in workflows}
         active_id = store.get_active_workflow().get("ring_id")
         ids = list(wf_map.keys())
@@ -61,17 +69,18 @@ def render() -> None:
                 workflow_name=wf["name"],
             )
             st.success(f"Built portable package `{filename}` ({len(zip_bytes):,} bytes) with SHA-256 checksums!")
+            st.rerun()
 
         exported = st.session_state.get("exported_pkg")
         if exported:
             manifest = exported["manifest"]
+            perm_summary = ", ".join(k for k, v in manifest["permissions"].items() if v) or "none"
             info_card(
                 exported["filename"],
-                f"<b>Workflow:</b> {manifest['name']} (v{manifest['version']})<br/>"
+                f"<b>Workflow:</b> {html.escape(manifest['name'])} (v{html.escape(manifest['version'])})<br/>"
                 f"<b>Personal files bundled:</b> <b>No (0 files)</b><br/>"
-                f"<b>Archive contents:</b> {', '.join(manifest['files'])}<br/>"
-                f"<b>Requested permissions:</b> "
-                + ", ".join(k for k, v in manifest["permissions"].items() if v),
+                f"<b>Archive contents:</b> {html.escape(', '.join(manifest['files']))}<br/>"
+                f"<b>Requested permissions:</b> {html.escape(perm_summary)}",
                 badge_text="READY TO SHARE",
             )
             d1, d2 = st.columns(2)
@@ -106,17 +115,51 @@ def render() -> None:
             pkg_bytes = uploaded.getvalue()
             pkg_label = uploaded.name
         elif st.session_state.get("exported_pkg"):
-            if st.button("Use Last Exported Package for Demo Install"):
-                st.session_state["demo_import_bytes"] = st.session_state["exported_pkg"]["bytes"]
-                st.session_state["demo_import_name"] = st.session_state["exported_pkg"]["filename"]
+            b_demo, b_clear = st.columns([1.6, 1])
+            with b_demo:
+                if st.button("Use Last Exported Package for Demo Install", width="stretch"):
+                    st.session_state["demo_import_bytes"] = st.session_state["exported_pkg"]["bytes"]
+                    st.session_state["demo_import_name"] = st.session_state["exported_pkg"]["filename"]
+                    st.session_state.pop("last_install_summary", None)
+                    st.rerun()
+            with b_clear:
+                if st.session_state.get("demo_import_bytes") and st.button("Clear Loaded Package", width="stretch"):
+                    st.session_state.pop("demo_import_bytes", None)
+                    st.session_state.pop("demo_import_name", None)
+                    st.rerun()
             if st.session_state.get("demo_import_bytes"):
                 pkg_bytes = st.session_state["demo_import_bytes"]
                 pkg_label = st.session_state["demo_import_name"]
+
+        last_install = st.session_state.get("last_install_summary")
+        if last_install and pkg_bytes is None:
+            stage_bar(
+                ["1. Upload", "2. Validate", "3. Review Permissions", "4. Adapt Workspace", "5. Installed"],
+                completed_count=5,
+            )
+            granted = [k for k, v in last_install["permissions"].items() if v]
+            denied = [k for k, v in last_install["permissions"].items() if not v]
+            info_card(
+                f"Installed: {last_install['name']} (v{last_install['version']})",
+                f"<b>Status:</b> Active in workspace <code>{html.escape(str(ws))}</code><br/>"
+                f"<b>Output Folder:</b> <code>{html.escape(last_install['output_folder'])}</code><br/>"
+                f"<b>Approved Permissions:</b> {html.escape(', '.join(granted) or 'none')}<br/>"
+                f"<b>Denied / Disabled Permissions:</b> {html.escape(', '.join(denied) or 'none')}",
+                badge_text="ACTIVE",
+            )
+            if st.button("🚀 Go to Execution Screen", type="primary"):
+                st.session_state["nav_target"] = "Execution"
+                st.rerun()
 
         if pkg_bytes is not None:
             validation = validate_workflow_package(pkg_bytes)
 
             if not validation["valid"]:
+                stage_bar(
+                    ["1. Upload", "2. Validate", "3. Review Permissions", "4. Adapt Workspace", "5. Install"],
+                    completed_count=1,
+                    active_index=1,
+                )
                 st.error("❌ **Package validation failed — installation blocked.**")
                 for err_msg in validation["errors"]:
                     st.error(f"• {err_msg}")
@@ -128,6 +171,11 @@ def render() -> None:
                     permission_decision="DENIED",
                 )
             else:
+                stage_bar(
+                    ["1. Upload", "2. Validate", "3. Review Permissions", "4. Adapt Workspace", "5. Install"],
+                    completed_count=2,
+                    active_index=2,
+                )
                 st.success(f"✅ Package `{pkg_label}` passed structure and SHA-256 integrity validation!")
                 for warn_msg in validation["warnings"]:
                     st.warning(warn_msg)
@@ -137,16 +185,16 @@ def render() -> None:
 
                 info_card(
                     f"{manifest['name']} (v{manifest['version']})",
-                    f"{manifest.get('description', '')}<br/><br/>"
-                    f"<b>Ring ID:</b> <code>{manifest['ring_id']}</code> &nbsp;·&nbsp; "
-                    f"<b>Author:</b> {manifest.get('author', 'Unknown')} &nbsp;·&nbsp; "
-                    f"<b>Format:</b> v{manifest.get('format_version')}<br/>"
-                    f"<b>Dependencies:</b> {', '.join(manifest.get('dependencies', []))}<br/>"
-                    f"<b>Files inside package:</b> {', '.join(validation['members'])}",
+                    f"{html.escape(manifest.get('description', ''))}<br/><br/>"
+                    f"<b>Ring ID:</b> <code>{html.escape(str(manifest['ring_id']))}</code> &nbsp;·&nbsp; "
+                    f"<b>Author:</b> {html.escape(str(manifest.get('author', 'Unknown')))} &nbsp;·&nbsp; "
+                    f"<b>Format:</b> v{html.escape(str(manifest.get('format_version')))}<br/>"
+                    f"<b>Dependencies:</b> {html.escape(', '.join(manifest.get('dependencies', [])))}<br/>"
+                    f"<b>Files inside package:</b> {html.escape(', '.join(validation['members']))}",
                     badge_text="VALID",
                 )
 
-                st.markdown("#### Review & Approve Requested Permissions")
+                st.markdown("#### Review & Approve or Deny Each Requested Permission")
                 req = manifest.get("permissions", {})
                 p1, p2, p3, p4, p5 = st.columns(5)
                 app_read = p1.checkbox("Read Files", value=bool(req.get("read")), disabled=not req.get("read"), key="imp_read")
@@ -191,6 +239,13 @@ def render() -> None:
                     if res["success"]:
                         inst = res["workflow"]
                         st.session_state.pop("demo_import_bytes", None)
+                        st.session_state.pop("demo_import_name", None)
+                        st.session_state["last_install_summary"] = {
+                            "name": inst["name"],
+                            "version": inst["version"],
+                            "output_folder": inst["output_folder"],
+                            "permissions": inst["permissions"],
+                        }
                         log_action(
                             "Workflow Installed",
                             f"{inst['name']} (v{inst['version']})",
@@ -199,10 +254,7 @@ def render() -> None:
                             permission_decision="APPROVED",
                             workflow_name=inst["name"],
                         )
-                        st.success(
-                            f"Installed **{inst['name']}** (v{inst['version']}) and set it as active! "
-                            "You can now run it from the Execution screen."
-                        )
+                        st.rerun()
                     else:
                         st.error("Installation failed: " + "; ".join(res["errors"]))
 
@@ -215,7 +267,7 @@ def render() -> None:
             local = readiness["local"]
             info_card(
                 local["label"],
-                local["description"],
+                html.escape(local["description"]),
                 badge_text=local["status"],
             )
             st.markdown("**Implemented Capabilities:**")
@@ -225,7 +277,7 @@ def render() -> None:
             native = readiness["native"]
             info_card(
                 native["label"],
-                native["description"],
+                html.escape(native["description"]),
                 badge_text=native["status"],
             )
             st.markdown("**Still Required for Official Native Integration:**")

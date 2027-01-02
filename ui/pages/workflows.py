@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import html
+
 import streamlit as st
 
 from core.audit import log_action
@@ -36,14 +38,14 @@ def render() -> None:
         with st.container():
             info_card(
                 f"{wf.get('name')}  (v{wf.get('version')})",
-                f"<div style='margin-bottom:6px;'>{wf.get('description', '')}</div>"
-                f"<b>Purpose:</b> {wf.get('purpose')} &nbsp;·&nbsp; "
-                f"<b>Source:</b> {wf.get('source', 'built-in').title()} &nbsp;·&nbsp; "
-                f"<b>Author:</b> {wf.get('author', 'RingForge')}<br/>"
-                f"<b>Input folders:</b> {', '.join(wf.get('input_folders', [])) or 'Auto-discover'} "
-                f"&nbsp;·&nbsp; <b>Output:</b> <code>{wf.get('output_folder')}/{wf.get('report_filename')}</code><br/>"
-                f"<b>Runs:</b> {wf.get('run_count', 0)} &nbsp;·&nbsp; "
-                f"<b>Last run:</b> {wf.get('last_run') or 'Never'}<br/>"
+                f"<div style='margin-bottom:6px;'>{html.escape(str(wf.get('description', '')))}</div>"
+                f"<b>Purpose:</b> {html.escape(str(wf.get('purpose', '')))} &nbsp;·&nbsp; "
+                f"<b>Source:</b> {html.escape(str(wf.get('source', 'built-in')).title())} &nbsp;·&nbsp; "
+                f"<b>Author:</b> {html.escape(str(wf.get('author', 'RingForge')))}<br/>"
+                f"<b>Input folders:</b> {html.escape(', '.join(wf.get('input_folders', [])) or 'Auto-discover')} "
+                f"&nbsp;·&nbsp; <b>Output:</b> <code>{html.escape(str(wf.get('output_folder')))}/{html.escape(str(wf.get('report_filename')))}</code><br/>"
+                f"<b>Runs:</b> {int(wf.get('run_count', 0))} &nbsp;·&nbsp; "
+                f"<b>Last run:</b> {html.escape(str(wf.get('last_run') or 'Never'))}<br/>"
                 f"<div style='margin-top:8px;'>{perm_badges}</div>",
                 badge_text="ACTIVE" if is_active else "INSTALLED",
             )

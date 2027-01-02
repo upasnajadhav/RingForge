@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+import html
 from pathlib import Path
 
 import pandas as pd
@@ -54,7 +55,7 @@ def render() -> None:
             modified = datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M:%S")
             info_card(
                 report_path.name,
-                f"<b>Location:</b> <code>{paths['report_rel_path']}</code><br/>"
+                f"<b>Location:</b> <code>{html.escape(paths['report_rel_path'])}</code><br/>"
                 f"<b>Size:</b> {stat.st_size / 1024:.1f} KB<br/>"
                 f"<b>Last updated:</b> {modified}",
                 badge_text="AVAILABLE",
@@ -71,7 +72,7 @@ def render() -> None:
         else:
             info_card(
                 "No report generated yet",
-                f"Target path: <code>{paths['report_rel_path']}</code>. Run the workflow to create your first PDF report.",
+                f"Target path: <code>{html.escape(paths['report_rel_path'])}</code>. Run the workflow to create your first PDF report.",
                 badge_text="PENDING",
             )
             nav_button("Execution", "🚀 Go to Execution", "rep_to_exec", "primary")

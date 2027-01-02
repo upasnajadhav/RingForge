@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 
 import pandas as pd
@@ -95,10 +96,10 @@ def render() -> None:
                 f"""
                 <div class="rf-step-row">
                     <div>
-                        <div class="rf-step-title">{e.get('action')} · <span style="font-weight:400;color:#64748B;">{e.get('timestamp')}</span></div>
+                        <div class="rf-step-title">{html.escape(str(e.get('action', '')))} · <span style="font-weight:400;color:#64748B;">{html.escape(str(e.get('timestamp', '')))}</span></div>
                         <div class="rf-step-detail">
-                            <b>Target:</b> <code>{e.get('target')}</code><br/>
-                            <b>Explanation:</b> {e.get('explanation')}
+                            <b>Target:</b> <code>{html.escape(str(e.get('target', '')))}</code><br/>
+                            <b>Explanation:</b> {html.escape(str(e.get('explanation', '')))}
                         </div>
                     </div>
                     <div style="text-align:right;flex-shrink:0;margin-left:10px;">

@@ -122,8 +122,13 @@ def find_matching_deadline(assignment_name: str, deadline_rows: List[Dict[str, A
     return matches[0] if matches else None
 
 
+def _is_backup_csv_name(filename: str) -> bool:
+    stem_norm = re.sub(r"[\s_\-]+", " ", Path(filename).stem.lower()).strip()
+    return bool(re.search(r"(^|\s)(backup|bak|archive|old|prev|copy)(\s|$)", stem_norm))
+
+
 def extract_deadlines(workspace: Path | str) -> List[Dict[str, Any]]:
-    """Extract rows from all CSV deadline trackers in the workspace (excluding backups)."""
+    """Extract rows from all active CSV deadline trackers (excluding backups)."""
     root = Path(workspace)
     deadline_rows: List[Dict[str, Any]] = []
 
@@ -133,6 +138,8 @@ def extract_deadlines(workspace: Path | str) -> List[Dict[str, Any]]:
         except ValueError:
             continue
         if any(p.lower() in IGNORED_DIR_NAMES or p.lower() in BACKUP_DIR_NAMES for p in rel_parts[:-1]):
+            continue
+        if _is_backup_csv_name(csv_file.name):
             continue
         try:
             with csv_file.open("r", encoding="utf-8-sig", newline="") as file:

@@ -42,6 +42,11 @@ def _is_in_ignored_dir(rel_parts: Tuple[str, ...]) -> bool:
     return any(part.lower() in IGNORED_DIR_NAMES for part in rel_parts[:-1])
 
 
+def _is_backup_filename(name: str) -> bool:
+    stem_norm = _norm_token(Path(name).stem)
+    return bool(re.search(r"(^|\s)(backup|bak|archive|old|prev|copy)(\s|$)", stem_norm))
+
+
 def _is_in_backup_dir(rel_parts: Tuple[str, ...]) -> bool:
     return any(_norm_token(part) in BACKUP_DIR_HINTS for part in rel_parts[:-1])
 
@@ -128,7 +133,11 @@ def _classify_file(
     elif suffix in CSV_EXTENSIONS:
         is_tracker, headers, row_count = _inspect_csv_headers(file_path)
         metadata = {"headers": headers, "row_count": row_count}
-        if is_tracker:
+        if _is_backup_filename(file_path.name):
+            category = "backup_tracker"
+            confidence = "high"
+            reason = "Backup CSV filename detected — excluded from active deadline tracking."
+        elif is_tracker:
             category = "deadline_tracker"
             confidence = "high"
             reason = f"CSV contains tracker columns ({', '.join(headers[:5])})."

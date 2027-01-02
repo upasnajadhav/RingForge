@@ -25,7 +25,14 @@ def page_header(title: str, subtitle: str, badge: Optional[str] = None) -> None:
     )
 
 
-def hero_banner(kicker: str, title: str, subtitle: str, show_lifecycle: bool = False) -> None:
+def hero_banner(
+    kicker: str,
+    title: str,
+    subtitle: str,
+    show_lifecycle: bool = False,
+    tagline: Optional[str] = None,
+) -> None:
+    tagline_html = f'<div class="rf-hero-tag">{html.escape(tagline)}</div>' if tagline else ""
     lifecycle_html = ""
     if show_lifecycle:
         stages = ["CREATE", "CONFIGURE", "PACKAGE", "SHARE", "INSTALL", "APPROVE", "EXECUTE", "AUDIT"]
@@ -41,12 +48,32 @@ def hero_banner(kicker: str, title: str, subtitle: str, show_lifecycle: bool = F
         <div class="rf-hero">
             <div class="rf-hero-kicker">{html.escape(kicker)}</div>
             <div class="rf-hero-title">{html.escape(title)}</div>
+            {tagline_html}
             <div class="rf-hero-sub">{html.escape(subtitle)}</div>
             {lifecycle_html}
         </div>
         """,
         unsafe_allow_html=True,
     )
+
+
+def stage_bar(stages: List[str], completed_count: int = 0, active_index: int = -1) -> None:
+    """Render a compact horizontal stage tracker on light backgrounds."""
+    chips = []
+    for idx, label in enumerate(stages):
+        if idx < completed_count:
+            cls = "rf-stage-light rf-stage-light-done"
+            prefix = "✓ "
+        elif idx == active_index:
+            cls = "rf-stage-light rf-stage-light-active"
+            prefix = "● "
+        else:
+            cls = "rf-stage-light"
+            prefix = ""
+        chips.append(f'<span class="{cls}">{prefix}{html.escape(label)}</span>')
+        if idx < len(stages) - 1:
+            chips.append('<span style="color:#94A3B8;font-weight:700;">→</span>')
+    st.markdown(f'<div class="rf-stage-bar-light">{"".join(chips)}</div>', unsafe_allow_html=True)
 
 
 def kpi_card(label: str, value: str | int, footnote: str = "", color: str = "#4F46E5") -> None:
@@ -64,15 +91,15 @@ def kpi_card(label: str, value: str | int, footnote: str = "", color: str = "#4F
 
 def status_pill(text: str) -> str:
     upper = str(text).strip().upper()
-    if upper in ("COMPLETED", "SUCCESS", "ALLOWED", "APPROVED", "ACTIVE", "CONNECTED", "DONE", "VALID", "LOW"):
+    if upper in ("COMPLETED", "SUCCESS", "ALLOWED", "APPROVED", "ACTIVE", "CONNECTED", "DONE", "VALID", "LOW", "INSTALLED", "PASS", "PASSED", "MEASURED", "AVAILABLE", "READY"):
         cls = "rf-pill-green"
-    elif upper in ("UPCOMING", "INFO", "BUILT-IN", "MEDIUM", "NOT NEEDED"):
+    elif upper in ("UPCOMING", "INFO", "BUILT-IN", "MEDIUM", "NOT NEEDED", "READ", "WRITE", "READY TO SHARE"):
         cls = "rf-pill-blue"
-    elif upper in ("OVERDUE", "BLOCKED", "DENIED", "FAILED", "ERROR", "INVALID", "HIGH"):
+    elif upper in ("OVERDUE", "BLOCKED", "DENIED", "FAILED", "ERROR", "INVALID", "HIGH", "DELETE", "FAIL"):
         cls = "rf-pill-red"
-    elif upper in ("UNCONFIRMED", "APPROVAL REQUIRED", "PENDING", "NEEDS_REVIEW", "WARNING", "NOT_CONNECTED", "SKIPPED"):
+    elif upper in ("UNCONFIRMED", "APPROVAL REQUIRED", "PENDING", "NEEDS_REVIEW", "WARNING", "NOT_CONNECTED", "SKIPPED", "NO RUNS YET"):
         cls = "rf-pill-amber"
-    elif upper in ("IMPORTED", "CUSTOM"):
+    elif upper in ("IMPORTED", "CUSTOM", "ENFORCED", "NO OVERWRITE"):
         cls = "rf-pill-indigo"
     else:
         cls = "rf-pill-slate"
